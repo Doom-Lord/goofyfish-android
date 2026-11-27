@@ -11,6 +11,12 @@ Samsung Galaxy S20 FE (Android 13). Sideload only; not on the Play Store.
   <img src="docs/screenshots/game-timber.webp" width="270" alt="Timber start screen">
 </p>
 
+## Download
+
+Get `GoofyFish-1.0.0.apk` from the [latest release](https://github.com/Doom-Lord/goofyfish-android/releases/latest).
+On the phone, open the downloaded file and allow "Install unknown apps" for your browser or Files app when Android
+asks. Needs Android 8.0 or newer. Mirror's camera mode downloads its pose model once; everything else works offline.
+
 ## Features
 
 - 2-column launcher with upstream thumbnails, control hints, "New" badges (games added in the last 14 days),
