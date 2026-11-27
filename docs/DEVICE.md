@@ -38,7 +38,9 @@ adb shell input tap 540 1200                  # simulate a tap (coords in px)
 Inspect a running game's JS from the Mac without Chrome (used in Phase 2):
 `adb forward tcp:9222 localabstract:webview_devtools_remote_$(adb shell pidof <appId>)`, then talk to the
 DevTools protocol at `http://localhost:9222/json` (e.g. a small Node script using `Runtime.evaluate` to read
-`localStorage` or `document.visibilityState`).
+`localStorage` or `document.visibilityState`). That script is `scripts/cdp-eval.mjs` (Phase 4):
+`node scripts/cdp-eval.mjs 'typeof planck'`. Check vibrations the app actually fired with
+`adb shell dumpsys vibrator_manager | grep goofyfish`.
 
 Remote-debug a game's JS: in desktop Chrome open `chrome://inspect/#devices` (debug builds call
 `WebView.setWebContentsDebuggingEnabled(true)`).

@@ -52,8 +52,9 @@ All 20 HTML files contain touch/pointer handlers. Mirror has a "Play by touch" f
 - `localStorage` for high scores and settings. Keys are already namespaced per game
   (`keepchopping.*`, `knockdown.*`, `mirror.*`, ...), so a single shared origin is fine.
 - `AudioContext` (Web Audio) for sound.
-- `navigator.vibrate` in most games. **Android WebView may not implement the Vibration API.**
-  Verify in Phase 4, and if it's missing, polyfill it through a JS bridge to the native Vibrator.
+- `navigator.vibrate` in 18 games (not knockdown), always behind an `if (navigator.vibrate)` guard.
+  **Verified in Phase 4: it works natively in Android WebView 157** (fires a `USAGE_TOUCH` vibration through the
+  app's `VIBRATE` permission), so there is no polyfill.
 - `getUserMedia` + a Web Worker + `fetch` (Mirror only).
 
 ## External network dependencies (must be handled for offline play)
@@ -66,7 +67,13 @@ All 20 HTML files contain touch/pointer handlers. Mirror has a "Play by touch" f
 | MediaPipe tasks-vision | `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/` (`vision_bundle.cjs` fetched inside a worker, plus wasm files) | mirror |
 | Pose model | `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task` (and a `_heavy` variant) | mirror |
 
-Strategy: bundle these under `assets/vendor/` and serve them from `shouldInterceptRequest`
+Done in Phase 4: `scripts/fetch-vendor.sh` (run by `sync-games.sh`) writes `assets/vendor/fonts/balsamiq-sans.{css,woff2}`
+and `assets/vendor/planck/planck.min.js`, and `OfflineInterceptor.kt` serves them for the Google Fonts CSS and jsDelivr
+planck URLs (gstatic gets a 204). Any other external URL is logged as `W/GoofyWeb External request passed through…`.
+If upstream bumps the planck version or adds a font, update `PLANCK_VERSION`/the CSS in fetch-vendor.sh **and** the
+rules in OfflineInterceptor.
+
+Original strategy: bundle these under `assets/vendor/` and serve them from `shouldInterceptRequest`
 whenever the WebView requests the matching URL. The game HTML stays unmodified.
 `sync-games.sh` prints every external URL in the bundled HTML on each run. At the pinned commit it
 found exactly the URLs above (fonts.googleapis.com/gstatic.com in all 19, planck in knockdown,

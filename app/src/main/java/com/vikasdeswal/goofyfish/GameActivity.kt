@@ -5,6 +5,8 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.media.AudioManager
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.ViewGroup
@@ -51,6 +53,9 @@ class GameActivity : ComponentActivity() {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
         window.decorView.setBackgroundColor(Color.WHITE)
+        // Hardware volume keys change media volume (what Web Audio plays on) even before the first sound.
+        volumeControlStream = AudioManager.STREAM_MUSIC
+        requestHighestRefreshRate()
 
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         webView = createWebView(this)
@@ -92,11 +97,26 @@ class GameActivity : ComponentActivity() {
                 textZoom = 100
             }
             webViewClient = GameWebViewClient(
-                handlers = listOf(AssetLoaderHandler(assetLoader)),
+                handlers = listOf(AssetLoaderHandler(assetLoader), OfflineInterceptor(context)),
                 onLeaveGame = { finish() },
             )
             webChromeClient = ConsoleLoggingChromeClient()
         }
+    }
+
+    /**
+     * Asks for the fastest display mode at the current resolution (120 Hz on the S20 FE when
+     * Settings → Display → Motion smoothness is "Adaptive"; with "Standard" only 60 Hz exists).
+     */
+    private fun requestHighestRefreshRate() {
+        @Suppress("DEPRECATION")
+        val display = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else windowManager.defaultDisplay) ?: return
+        val current = display.mode
+        val best = display.supportedModes
+            .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+            .maxByOrNull { it.refreshRate } ?: return
+        Log.i(TAG, "Display mode ${best.modeId}: ${best.refreshRate} Hz (current ${current.refreshRate} Hz)")
+        window.attributes = window.attributes.apply { preferredDisplayModeId = best.modeId }
     }
 
     private fun hideSystemBars() {

@@ -22,7 +22,7 @@ keystore.properties
 .DS_Store
 
 # Upstream clone (fetched by scripts/sync-games.sh)
-vendor/
+/vendor/
 
 # Scratch
 /tmp/

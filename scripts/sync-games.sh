@@ -99,7 +99,10 @@ else
   echo "WARNING: woff2_decompress not found (brew install woff2); keeping existing $FONT_DIR/balsamiq_sans.ttf" >&2
 fi
 
-# 6. Report
+# 6. Offline copies of external fonts/scripts (assets/vendor)
+./scripts/fetch-vendor.sh
+
+# 7. Report
 echo
 echo "==> ${#slugs[@]} games bundled:"
 printf '    %s\n' "${slugs[@]}"

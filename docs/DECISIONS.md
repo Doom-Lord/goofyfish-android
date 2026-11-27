@@ -19,4 +19,7 @@ Defaults in brackets are used only if the owner says "use defaults".
 | Launcher look | 2-column grid, upstream thumbnails, goofyfish yellow `#fde68a` accent | [2-column grid, upstream thumbnails, goofyfish yellow `#fde68a` accent] |
 | Back button in a game | Returns to launcher immediately | [Returns to launcher immediately] |
 | Play Store publishing planned? | No, sideload only | [No, sideload only. If yes, ask the upstream author first] |
+| Refresh rate in games (Phase 4) | Ask for the fastest mode at the current resolution (120 Hz). Owner: "smooth, keep 120 Hz" | |
+| Display cutout (Phase 4) | Keep `SHORT_EDGES`; games pad their HUD with `env(safe-area-inset-top)` (30 CSS px on the S20 FE) | |
+| Vibration (Phase 4) | Native `navigator.vibrate` works in WebView 157; no JS bridge/polyfill. Owner felt it in Timber and Goon Rush | |
 | Upstream commit pinned | Latest main at Phase 1 (recorded in UPSTREAM.md then) | [latest main at Phase 1] |

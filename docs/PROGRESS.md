@@ -2,7 +2,7 @@
 
 Update this file at the end of every phase (see the end-of-phase protocol in CLAUDE.md).
 
-**Current phase:** 4 (next)
+**Current phase:** 5 (next)
 
 | Phase | Status | Date |
 |-------|--------|------|
@@ -10,7 +10,7 @@ Update this file at the end of every phase (see the end-of-phase protocol in CLA
 | 1 Skeleton & game sync | ✅ done | 2026-11-27 |
 | 2 Play one game | ✅ done | 2026-11-27 |
 | 3 Launcher | ✅ done | 2026-11-27 |
-| 4 Offline & device features | ⬜ not started | |
+| 4 Offline & device features | ✅ done | 2026-11-27 |
 | 5 Special games | ⬜ not started | |
 | 6 Polish & release | ⬜ not started | |
 
@@ -173,3 +173,64 @@ Update this file at the end of every phase (see the end-of-phase protocol in CLA
   - Expect offline failures for Google Fonts (all games) and planck (knockdown). The new `OfflineInterceptor`
     could reuse the converted font, but the games request woff2 from gstatic, so serve upstream's
     `public/fonts/balsamiq-sans.woff2` for those requests.
+
+### Phase 4: Offline & device features (2026-11-27)
+- Built: every game runs in airplane mode. `OfflineInterceptor` (a second `RequestHandler` after the asset loader)
+  serves bundled copies of the external dependencies; the upstream HTML is untouched. GameActivity now sets
+  `volumeControlStream = STREAM_MUSIC` and asks for the fastest display mode at the current resolution (120 Hz).
+- Key files: `app/src/main/java/com/vikasdeswal/goofyfish/OfflineInterceptor.kt`, `GameActivity.kt`
+  (`requestHighestRefreshRate`, handler list), `scripts/fetch-vendor.sh` (called from `sync-games.sh` step 6),
+  `app/src/main/assets/vendor/{fonts/balsamiq-sans.css,fonts/balsamiq-sans.woff2,planck/planck.min.js,planck/VERSION}`
+  (committed, ~240 KB), `scripts/cdp-eval.mjs` (DevTools `Runtime.evaluate` helper), `app/build.gradle.kts`
+  (`noCompress` now also covers css/js/woff2).
+- Interceptor rules: `fonts.googleapis.com/css2?family=Balsamiq+Sans…` → local CSS whose `@font-face` points at
+  `https://appassets.androidplatform.net/assets/vendor/fonts/balsamiq-sans.woff2`; `fonts.gstatic.com/*` → 204;
+  `cdn.jsdelivr.net/npm/planck@1.0.6/dist/planck.min.js` → local JS. All with `Access-Control-Allow-Origin: *`.
+  Anything else external is logged `W/GoofyWeb External request passed through to the network: <url>` and allowed.
+  Sora/JetBrains Mono were not vendored because Boxline is excluded.
+- Findings:
+  - **Vibration works natively** in WebView 157: `navigator.vibrate(400)` showed up in
+    `dumpsys vibrator_manager` as a finished 400 ms vibration from `com.vikasdeswal.goofyfish` (usage TOUCH). No bridge
+    or polyfill was added. The owner felt buzzes in Timber and Goon Rush (offline).
+  - **Cutout**: all games use `viewport-fit=cover` + `env(safe-area-inset-*)`; the WebView reports
+    `safe-area-inset-top` = 30 CSS px (the punch hole is 88 px tall). Screenshots of Timber, Goon Rush, Keep Rolling,
+    Past Selves, Knockdown and Mirror show every HUD below the hole, so `SHORT_EDGES` stays.
+  - **Refresh rate**: the S20 FE has modes 1 (120 Hz) and 2 (60 Hz) at 1080x2400; mode 1 is requested. Motion smoothness
+    on the phone is already Adaptive. Owner: smooth, keep 120 Hz.
+  - **Audio**: owner confirmed sound from the first tap and that the volume keys show the media slider.
+- Offline test (airplane mode on, `airplane_mode_on=1`, no active network; each game cold-started with `am start -S`,
+  5 s wait, fonts checked via `document.fonts`, screenshot, `GoofyWeb` W/E logs):
+
+  | slug | online (Phase 3) | offline | Balsamiq font | notes |
+  |------|------------------|---------|---------------|-------|
+  | punching | ✅ | ✅ | ✅ | owner played: haptics + sound |
+  | rolling | ✅ | ✅ | ✅ | |
+  | chopping | ✅ | ✅ | ✅ | owner played: haptics + sound |
+  | stacks | ✅ | ✅ | ✅ | |
+  | hoops | ✅ | ✅ | ✅ | |
+  | skirmish | ✅ | ✅ | ✅ | |
+  | gaps | ✅ | ✅ | ✅ | |
+  | slowmo | ✅ | ✅ | ✅ | |
+  | planks | ✅ | ✅ | ✅ | |
+  | crossing | ✅ | ✅ | ✅ | |
+  | typing | ✅ | ✅ | ✅ | still "needs a keyboard" screen. Phase 5 |
+  | bopping | ✅ | ✅ | ✅ | |
+  | stomping | ✅ | ✅ | ✅ | |
+  | knockdown | ✅ | ✅ | ✅ | `typeof planck` = object; fired a shot and cleared level 3's pyramid offline |
+  | slicing | ✅ | ✅ | ✅ | |
+  | selves | ✅ | ✅ | ✅ | has on-screen ← → ↻ ↑ buttons (good news for Phase 5) |
+  | glider | ✅ | ✅ | ✅ | |
+  | stones | ✅ | ✅ | ✅ | |
+  | mirror | ✅ | ✅ (touch) | ✅ | camera → "Camera blocked" (no permission handling yet); "Play by touch" works offline. Phase 5 |
+
+  No `GoofyWeb` warnings/errors and no pass-through external requests for any game (Mirror only requests MediaPipe
+  once camera mode actually starts, which it can't yet).
+- Notes for next phase:
+  - Mirror's camera: the WebView needs `WebChromeClient.onPermissionRequest` (grant `RESOURCE_VIDEO_CAPTURE` for the
+    appassets origin only after the Android `CAMERA` runtime permission is granted) and `CAMERA` in the manifest.
+    Its MediaPipe/model URLs will appear as `W/GoofyWeb External request passed through…`, which is expected (decision:
+    model loaded online on first play). Consider letting the HTTP cache keep them, or add rules to OfflineInterceptor
+    if Phase 5 bundles them.
+  - Type Fight shows "needs a keyboard": probably a `matchMedia('(pointer: fine)')`/`hover` check or keydown detection.
+    Fix it from the app side (document-start script), not by editing the HTML.
+  - Use `scripts/cdp-eval.mjs` to inspect a running game. Remind the owner to turn airplane mode off when Mirror needs the network.

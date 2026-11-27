@@ -35,8 +35,8 @@ android {
     }
 
     androidResources {
-        // Game HTML and thumbnails are served as-is by WebViewAssetLoader.
-        noCompress += listOf("html", "webp", "json")
+        // Game HTML, thumbnails and vendored fonts/scripts are served as-is by WebViewAssetLoader.
+        noCompress += listOf("html", "webp", "json", "css", "js", "woff2")
     }
 }
 
