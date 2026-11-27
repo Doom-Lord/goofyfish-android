@@ -78,6 +78,8 @@ Then follow [`docs/UPDATING.md`](docs/UPDATING.md): check the external-URL repor
 
 ## Credit and license
 
+The Android app's own code, scripts and docs are released under the MIT License; see [`LICENSE`](LICENSE).
+
 All games (and the fish logo used for the app icon) are the work of **Kamran Ahmed** and are used under the
 MIT License. See [`LICENSE-goofyfish`](LICENSE-goofyfish); the app's About screen shows it too. The game files are
 copied unmodified from upstream by `scripts/sync-games.sh`. Play the originals at https://goofyfish.com.
