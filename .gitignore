@@ -1,0 +1,28 @@
+# Gradle / Android
+.gradle/
+build/
+/app/build/
+local.properties
+.externalNativeBuild/
+.cxx/
+captures/
+*.apk
+*.aab
+
+# Signing secrets
+*.jks
+*.keystore
+keystore.properties
+
+# IDE
+.idea/
+*.iml
+
+# macOS
+.DS_Store
+
+# Upstream clone (fetched by scripts/sync-games.sh)
+vendor/
+
+# Scratch
+/tmp/

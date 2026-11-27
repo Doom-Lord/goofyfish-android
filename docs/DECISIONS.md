@@ -1,0 +1,22 @@
+# Decisions
+
+Filled in during Phase 0 (and updated later if the owner changes their mind).
+Defaults in brackets are used only if the owner says "use defaults".
+
+2026-11-27 (Phase 0): the owner chose **use all defaults**.
+
+| Topic | Decision | Default |
+|-------|----------|---------|
+| App display name | GoofyFish | [GoofyFish] |
+| Application ID / package | com.vikasdeswal.goofyfish | [com.vikasdeswal.goofyfish] |
+| Install method | USB cable with adb; wireless debugging as backup | [USB cable with adb; wireless debugging as backup] |
+| Android Studio already installed? | Yes (with bundled JBR 25 and SDK at ~/Library/Android/sdk) | |
+| Include **Mirror** (webcam pose game)? | Include, model loaded online on first play; touch fallback offline | [Include, model loaded online on first play; touch fallback offline] |
+| Mirror model if bundled | N/A (not bundled); online model is pose_landmarker_full | [pose_landmarker_full, about 9 MB] |
+| Include **Type Fight** (needs keyboard)? | Try with on-screen keyboard; drop it if unplayable | [Try with on-screen keyboard; drop it if unplayable] |
+| Include **Boxline** (hidden upstream)? | Exclude | [Exclude] |
+| Orientation | Portrait locked | [Portrait locked] |
+| Launcher look | 2-column grid, upstream thumbnails, goofyfish yellow `#fde68a` accent | [2-column grid, upstream thumbnails, goofyfish yellow `#fde68a` accent] |
+| Back button in a game | Returns to launcher immediately | [Returns to launcher immediately] |
+| Play Store publishing planned? | No, sideload only | [No, sideload only. If yes, ask the upstream author first] |
+| Upstream commit pinned | Latest main at Phase 1 (recorded in UPSTREAM.md then) | [latest main at Phase 1] |
