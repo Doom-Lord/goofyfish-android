@@ -19,12 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-This license covers the Android app's own code, build files, scripts and docs.
-The games, thumbnails, logo, fonts and other files copied from
-https://github.com/nilbuild/goofyfish (under app/src/main/assets/, the launcher
-font and the app icon artwork) are Copyright (c) Kamran Ahmed and are used under
-their own MIT License; see LICENSE-goofyfish. Vendored third-party files keep
-their own licenses (planck.js: MIT; Balsamiq Sans: SIL Open Font License 1.1).

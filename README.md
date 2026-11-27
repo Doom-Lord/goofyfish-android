@@ -78,7 +78,10 @@ Then follow [`docs/UPDATING.md`](docs/UPDATING.md): check the external-URL repor
 
 ## Credit and license
 
-The Android app's own code, scripts and docs are released under the MIT License; see [`LICENSE`](LICENSE).
+The Android app's own code, build files, scripts and docs are released under the MIT License; see [`LICENSE`](LICENSE).
+That license does not cover the files copied from upstream (games, thumbnails, logo, the launcher font and the app
+icon artwork), which keep their own licenses as described below. Vendored third-party files keep theirs too:
+planck.js (MIT) and Balsamiq Sans (SIL Open Font License 1.1).
 
 All games (and the fish logo used for the app icon) are the work of **Kamran Ahmed** and are used under the
 MIT License. See [`LICENSE-goofyfish`](LICENSE-goofyfish); the app's About screen shows it too. The game files are
