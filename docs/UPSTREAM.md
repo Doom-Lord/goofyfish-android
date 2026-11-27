@@ -1,8 +1,12 @@
 # Upstream: nilbuild/goofyfish
 
 - Repo: https://github.com/nilbuild/goofyfish (MIT © Kamran Ahmed). Site: https://goofyfish.com
-- Surveyed at commit `80178e2c8880fd60c73c45e3d974419c8668b9f2` (2026-11-22). Phase 1 pins the
-  commit actually used and records it here and in `scripts/sync-games.sh`.
+- **Pinned commit: `80178e2c8880fd60c73c45e3d974419c8668b9f2` (2026-11-22, "Drop figure picker,
+  default to classic")**, pinned in Phase 1 (2026-11-27). It was still upstream `main` on that date, so
+  it is the same commit as the survey and nothing differs from the tables below. The pin lives in
+  `UPSTREAM_COMMIT` at the top of `scripts/sync-games.sh`; `--latest` moves it.
+- Included in the app: 19 games (everything not hidden upstream). Boxline is hidden upstream and is also
+  listed in `scripts/excluded-games.txt`.
 
 ## Layout that matters
 - `public/games/<slug>.html`: **each game is one self-contained HTML file** (inline JS/CSS, about
@@ -64,4 +68,12 @@ All 20 HTML files contain touch/pointer handlers. Mirror has a "Play by touch" f
 
 Strategy: bundle these under `assets/vendor/` and serve them from `shouldInterceptRequest`
 whenever the WebView requests the matching URL. The game HTML stays unmodified.
-Re-scan for new external URLs every time `sync-games.sh` runs (the script should print them).
+`sync-games.sh` prints every external URL in the bundled HTML on each run. At the pinned commit it
+found exactly the URLs above (fonts.googleapis.com/gstatic.com in all 19, planck in knockdown,
+tasks-vision + the full/heavy pose models in mirror). Check that list after every `--latest`.
+
+## games.ts parsing
+`scripts/gen-games-json.mjs` uses Node's built-in `module.stripTypeScriptTypes` (Node 22.13+; the
+Mac has Node 26) to strip the types, then imports the module from a `data:` URL. `allGames` is
+module-private upstream, so the script appends `export const __allGames = allGames;` before importing.
+If upstream renames `allGames`, this is the line to fix.
