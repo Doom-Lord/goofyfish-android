@@ -2,14 +2,14 @@
 
 Update this file at the end of every phase (see the end-of-phase protocol in CLAUDE.md).
 
-**Current phase:** 3 (next)
+**Current phase:** 4 (next)
 
 | Phase | Status | Date |
 |-------|--------|------|
 | 0 Setup & decisions | ✅ done | 2026-11-27 |
 | 1 Skeleton & game sync | ✅ done | 2026-11-27 |
 | 2 Play one game | ✅ done | 2026-11-27 |
-| 3 Launcher | ⬜ not started | |
+| 3 Launcher | ✅ done | 2026-11-27 |
 | 4 Offline & device features | ⬜ not started | |
 | 5 Special games | ⬜ not started | |
 | 6 Polish & release | ⬜ not started | |
@@ -121,3 +121,55 @@ Update this file at the end of every phase (see the end-of-phase protocol in CLA
     `GameWebViewClient` in `GameActivity.createWebView` (handlers are tried in order; first non-null wins).
   - Remove the temporary "Play Timber" button when the real grid replaces the placeholder (keep the slug
     forwarding in MainActivity for adb).
+
+### Phase 3: Launcher (2026-11-27)
+- Built: the real Compose launcher. A yellow (`#fde68a`) top bar with the upstream logo, "GoofyFish" in Balsamiq Sans
+  and an About action, then a 2-column `LazyVerticalGrid` of 19 rounded white cards on off-white. Each card has
+  the thumbnail (640x575 aspect), name, a 2-line tagline, a control pill (👆 Tap / ✊ Hold / 👉 Swipe / …) and a
+  needs pill (📷 Camera, ⌨️ Keyboard). Press = ripple + 0.96 scale. The About screen shows the logo, app version, credit
+  "Games by Kamran Ahmed · goofyfish.com · MIT License", repo and commit links (they open the browser),
+  the upstream commit/date from `upstream.json` and the full MIT text (reflowed into paragraphs). Back closes About.
+  The Phase 2 Timber button is gone, and the adb slug forwarding is kept. The owner approved the look as-is.
+- Key files: `GameRepository.kt` (replaces `Games.kt`: games.json, `UpstreamInfo`, license text, `LruCache`d
+  thumbnails/logo via `BitmapFactory`; singleton `GameRepository.get(ctx)`), `ui/Theme.kt` (`GoofyTheme`, colours,
+  `Balsamiq` FontFamily), `ui/LauncherScreen.kt` (grid, cards, `AssetImage` that decodes on `Dispatchers.IO`),
+  `ui/AboutScreen.kt`, `MainActivity.kt` (About toggle via `rememberSaveable` + `BackHandler`, no nav library).
+  New assets from sync: `assets/LICENSE-goofyfish.txt`, `assets/logo.webp`, `res/font/balsamiq_sans.ttf`.
+- Problems & fixes:
+  - Android can't load woff2, so `sync-games.sh` now converts `balsamiq-sans.woff2` to TTF with `woff2_decompress`
+    (**`brew install woff2`**, installed by the owner). If the tool is missing, the sync warns and keeps the committed TTF.
+    The sync also refreshes the root `LICENSE-goofyfish` from upstream.
+  - The launcher is always light: `enableEdgeToEdge(SystemBarStyle.light(...))` forces dark bar icons even in system
+    dark mode (fixes the Phase 1 cosmetic issue). Grid content padding includes the status/nav-bar insets.
+  - Material 3 no longer pulls in material-icons, so the About/Back actions are `TextButton`s (no icon dependency).
+- Per-game check (2026-11-27, phone online; opened via the launcher, 5 s wait, screenshot, `GoofyWeb` W/E logs,
+  then Back): **all 19 loaded to their start screen, logged no JS warnings/errors, and Back returned to MainActivity.**
+  A real card tap (Timber) was also checked.
+
+  | slug | loads | errors | notes |
+  |------|-------|--------|-------|
+  | punching | ✅ | none | |
+  | rolling | ✅ | none | |
+  | chopping | ✅ | none | best score from Phase 2 still shown |
+  | stacks | ✅ | none | |
+  | hoops | ✅ | none | |
+  | skirmish | ✅ | none | |
+  | gaps | ✅ | none | |
+  | slowmo | ✅ | none | |
+  | planks | ✅ | none | |
+  | crossing | ✅ | none | |
+  | typing | ✅ | none | shows "This one needs a keyboard / come back on a laptop": game detects no keyboard. Phase 5 |
+  | bopping | ✅ | none | start card mentions Shift/↓ keys too; Tap controls exist |
+  | stomping | ✅ | none | |
+  | knockdown | ✅ | none | online only (planck from CDN); offline is fixed in Phase 4 |
+  | slicing | ✅ | none | |
+  | selves | ✅ | none | controls shown as arrow keys; check its touch controls in Phase 5 |
+  | glider | ✅ | none | |
+  | stones | ✅ | none | |
+  | mirror | ✅ | none | start screen only (camera / "play by touch" not exercised). Phase 5 |
+- Notes for next phase:
+  - Thumbnails/logo/license are read through `GameRepository`. The per-game loop above is easy to re-run offline
+    (airplane mode) for Phase 4: `am start -S … --es slug <s>`, sleep, `screencap`, `logcat -d GoofyWeb:V`.
+  - Expect offline failures for Google Fonts (all games) and planck (knockdown). The new `OfflineInterceptor`
+    could reuse the converted font, but the games request woff2 from gstatic, so serve upstream's
+    `public/fonts/balsamiq-sans.woff2` for those requests.

@@ -1,42 +1,46 @@
 package com.vikasdeswal.goofyfish
 
+import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.vikasdeswal.goofyfish.ui.AboutScreen
+import com.vikasdeswal.goofyfish.ui.GoofyTheme
+import com.vikasdeswal.goofyfish.ui.LauncherScreen
 
 /**
- * Placeholder launcher (Phase 1/2). Replaced by the real game grid in Phase 3.
+ * The launcher: a grid of every bundled game, plus an About screen.
  *
  * A `slug` string extra is forwarded to [GameActivity] (which is not exported), so adb can open a game:
- * `adb shell am start -n com.vikasdeswal.goofyfish/.MainActivity --es slug chopping`.
+ * `adb shell am start -S -n com.vikasdeswal.goofyfish/.MainActivity --es slug chopping`.
  */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) forwardSlug(intent)
-        enableEdgeToEdge()
+        // The launcher is always light, so force dark status/nav bar icons even in system dark mode.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+        )
         setContent {
-            MaterialTheme {
-                Scaffold { padding -> Placeholder(Modifier.padding(padding)) }
+            GoofyTheme {
+                var showAbout by rememberSaveable { mutableStateOf(false) }
+                if (showAbout) {
+                    BackHandler { showAbout = false }
+                    AboutScreen(onBack = { showAbout = false })
+                } else {
+                    LauncherScreen(onPlay = { openGame(this, it.slug) }, onAbout = { showAbout = true })
+                }
             }
         }
     }
@@ -53,25 +57,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private fun openGame(context: android.content.Context, slug: String) {
+private fun openGame(context: Context, slug: String) {
     context.startActivity(Intent(context, GameActivity::class.java).putExtra(GameActivity.EXTRA_SLUG, slug))
-}
-
-@Composable
-private fun Placeholder(modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val count = remember { runCatching { Games.load(context).size }.getOrElse { -1 } }
-    Column(
-        modifier = modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = if (count >= 0) "GoofyFish: $count games bundled" else "GoofyFish: games.json missing",
-            style = MaterialTheme.typography.headlineSmall,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(24.dp))
-        Button(onClick = { openGame(context, "chopping") }) { Text("Play Timber") }
-    }
 }

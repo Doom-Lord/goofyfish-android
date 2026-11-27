@@ -4,6 +4,7 @@
 #   ./scripts/sync-games.sh            # use the pinned UPSTREAM_COMMIT below
 #   ./scripts/sync-games.sh --latest   # move the pin to origin/main, then sync
 #
+# Needs git, node and woff2 (brew install woff2) for the launcher font.
 # Never hand-edit files under app/src/main/assets/games or thumbs: this script overwrites them.
 set -euo pipefail
 
@@ -20,7 +21,7 @@ latest=0
 for arg in "$@"; do
   case "$arg" in
     --latest) latest=1 ;;
-    -h|--help) sed -n '2,7p' "$SELF"; exit 0 ;;
+    -h|--help) sed -n '2,8p' "$SELF"; exit 0 ;;
     *) echo "Unknown option: $arg" >&2; exit 2 ;;
   esac
 done
@@ -78,10 +79,27 @@ for s in "${slugs[@]}"; do
   if [[ -f "$thumb" ]]; then cp "$thumb" "$ASSETS/thumbs/"; else echo "WARNING: no thumbnail for $s" >&2; fi
 done
 
-# 4. Version info for the About screen
+# 4. Version info, license and logo for the launcher / About screen
 printf '{\n  "commit": "%s",\n  "date": "%s"\n}\n' "$UPSTREAM_COMMIT" "$commit_date" > "$ASSETS/upstream.json"
+cp "$VENDOR/LICENSE" "$ASSETS/LICENSE-goofyfish.txt"
+cp "$VENDOR/LICENSE" LICENSE-goofyfish
+cp "$VENDOR/public/logo.webp" "$ASSETS/logo.webp"
 
-# 5. Report
+# 5. Balsamiq Sans for launcher headings. Android can't load woff2, so convert it to TTF
+#    (needs `brew install woff2`). If the tool is missing, the committed TTF is kept.
+FONT_DIR=app/src/main/res/font
+mkdir -p "$FONT_DIR"
+if command -v woff2_decompress >/dev/null; then
+  tmp="$(mktemp -d)"
+  cp "$VENDOR/public/fonts/balsamiq-sans.woff2" "$tmp/"
+  woff2_decompress "$tmp/balsamiq-sans.woff2" >/dev/null
+  cp "$tmp/balsamiq-sans.ttf" "$FONT_DIR/balsamiq_sans.ttf"
+  rm -rf "$tmp"
+else
+  echo "WARNING: woff2_decompress not found (brew install woff2); keeping existing $FONT_DIR/balsamiq_sans.ttf" >&2
+fi
+
+# 6. Report
 echo
 echo "==> ${#slugs[@]} games bundled:"
 printf '    %s\n' "${slugs[@]}"
