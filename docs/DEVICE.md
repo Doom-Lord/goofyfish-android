@@ -29,10 +29,16 @@
 adb devices                                   # phone must show as "device"
 ./gradlew installDebug                        # build + install
 adb shell am start -n <appId>/.MainActivity   # launch
-adb shell am start -n <appId>/.GameActivity --es slug chopping   # straight into a game
+adb shell am start -S -n <appId>/.MainActivity --es slug chopping   # straight into a game (-S restarts the app;
+                                              # GameActivity isn't exported, MainActivity forwards the slug)
 adb exec-out screencap -p > /tmp/shot.png     # screenshot (then view it)
 adb logcat -v brief GoofyWeb:V chromium:W AndroidRuntime:E '*:S'   # JS console + crashes
 adb shell input tap 540 1200                  # simulate a tap (coords in px)
 ```
+Inspect a running game's JS from the Mac without Chrome (used in Phase 2):
+`adb forward tcp:9222 localabstract:webview_devtools_remote_$(adb shell pidof <appId>)`, then talk to the
+DevTools protocol at `http://localhost:9222/json` (e.g. a small Node script using `Runtime.evaluate` to read
+`localStorage` or `document.visibilityState`).
+
 Remote-debug a game's JS: in desktop Chrome open `chrome://inspect/#devices` (debug builds call
 `WebView.setWebContentsDebuggingEnabled(true)`).

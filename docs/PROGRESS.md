@@ -2,13 +2,13 @@
 
 Update this file at the end of every phase (see the end-of-phase protocol in CLAUDE.md).
 
-**Current phase:** 2 (next)
+**Current phase:** 3 (next)
 
 | Phase | Status | Date |
 |-------|--------|------|
 | 0 Setup & decisions | ✅ done | 2026-11-27 |
 | 1 Skeleton & game sync | ✅ done | 2026-11-27 |
-| 2 Play one game | ⬜ not started | |
+| 2 Play one game | ✅ done | 2026-11-27 |
 | 3 Launcher | ⬜ not started | |
 | 4 Offline & device features | ⬜ not started | |
 | 5 Special games | ⬜ not started | |
@@ -85,3 +85,39 @@ Update this file at the end of every phase (see the end-of-phase protocol in CLA
   - assets are `noCompress` for html/webp/json (helps `WebViewAssetLoader` stream them).
   - Status-bar icons are light on the placeholder's light background (edge-to-edge with the phone in
     dark mode). Cosmetic; handle with the real theme in Phase 3.
+
+### Phase 2: Play one game (2026-11-27)
+- Built: `GameActivity` plays any bundled game full-screen in a plain WebView served by
+  `WebViewAssetLoader` (`https://appassets.androidplatform.net/assets/games/<slug>.html`). Immersive
+  (bars hidden, swipe shows them transiently, re-hidden on focus), draws into the punch-hole
+  (`LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES`), keeps the screen on, white background. Back finishes.
+  The placeholder launcher has a "Play Timber" button.
+- Key files: `app/src/main/java/com/vikasdeswal/goofyfish/GameActivity.kt` (also holds `RequestHandler`,
+  `AssetLoaderHandler`, `GameWebViewClient`, `ConsoleLoggingChromeClient`), `MainActivity.kt`.
+- Verified on the S20 FE:
+  - Owner played Timber, Ten Balls (hold) and Picnic Panic (swipe): input, sound, layout and smoothness all good.
+  - Viewport is the whole screen: 360×800 CSS px at DPR 3. `useWideViewPort`/`loadWithOverviewMode` weren't needed.
+  - Home → the WebView's AAudio player is released (checked with `dumpsys audio`); `visibilitychange` fires
+    `hidden`/`visible` (checked with a test listener). Owner confirmed sound stops and resumes.
+  - Timber best score (`localStorage` key `keepchopping.life`) survived `am force-stop`.
+  - No JS console errors/warnings for chopping, hoops or slicing. The phone was online, so Google Fonts
+    loaded; offline font failures are still expected until Phase 4.
+- Problems & fixes / quirks:
+  - Every game has an "← all games" link with `href="/"` `target="_top"`. Inside the app that would load a
+    404 page, so `GameWebViewClient.shouldOverrideUrlLoading` treats any same-origin navigation outside
+    `/assets/games/` as "leave game" and finishes the activity (same as Back). External links open in the
+    system browser. Phase 3's launcher needs nothing extra for this.
+  - No game listens for `visibilitychange` itself; pausing works because `webView.onPause()` + `pauseTimers()`
+    hide the page and Chromium suspends audio output. No JS injection was needed.
+  - `adb shell am start -n …/.MainActivity --es slug x` while the app is already running only brings the task
+    forward (the slug is ignored). Use `am start -S …` (force-stop first). DEVICE.md updated.
+  - Handy for later phases: the WebView DevTools socket can be scripted from the Mac with
+    `adb forward tcp:9222 localabstract:webview_devtools_remote_<pid>` and a small Node script calling
+    `Runtime.evaluate` (read localStorage, fonts, element positions for `adb shell input tap`). See DEVICE.md.
+- Notes for next phase:
+  - Open a game with `Intent(ctx, GameActivity::class.java).putExtra(GameActivity.EXTRA_SLUG, slug)`. The slug
+    must match `[a-z0-9-]+` or the activity just finishes.
+  - Phase 4 adds its `OfflineInterceptor` as another `RequestHandler` in the `handlers` list passed to
+    `GameWebViewClient` in `GameActivity.createWebView` (handlers are tried in order; first non-null wins).
+  - Remove the temporary "Play Timber" button when the real grid replaces the placeholder (keep the slug
+    forwarding in MainActivity for adb).
