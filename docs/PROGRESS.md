@@ -2,7 +2,7 @@
 
 Update this file at the end of every phase (see the end-of-phase protocol in CLAUDE.md).
 
-**Current phase:** 6 (next)
+**Current phase:** all done (v1.0.0). For later updates see `docs/UPDATING.md`.
 
 | Phase | Status | Date |
 |-------|--------|------|
@@ -12,7 +12,7 @@ Update this file at the end of every phase (see the end-of-phase protocol in CLA
 | 3 Launcher | ✅ done | 2026-11-27 |
 | 4 Offline & device features | ✅ done | 2026-11-27 |
 | 5 Special games | ✅ done | 2026-11-27 |
-| 6 Polish & release | ⬜ not started | |
+| 6 Polish & release | ✅ done | 2026-11-27 |
 
 ## Phase log
 
@@ -280,3 +280,68 @@ Update this file at the end of every phase (see the end-of-phase protocol in CLA
     referenced from `GameShims`). R8 needs nothing special for the WebChromeClient subclass.
   - If upstream changes Type Fight's phone check or input handling, the shim's matchMedia rule or `keydown` dispatch
     may need updating; it logs nothing on its own, so re-test after `sync-games.sh --latest`.
+
+### Phase 6: Polish & release (2026-11-27)
+- Built: v1.0.0, a signed, minified release APK installed on the S20 FE.
+  - **Icon**: adaptive icon (`res/mipmap-anydpi/ic_launcher{,_round}.xml`) = pale blue `#BAE6FD` background
+    (`ic_launcher_background` in `res/values/colors.xml`) + the upstream fish (`favicon-512.png`) as the foreground +
+    a line-art monochrome layer for themed icons. PNG layers for all densities come from `scripts/make-icons.py`
+    (Pillow). The fish is 58 dp wide in the 108 dp layer; at 64 dp the tail touched One UI's squircle edge.
+  - **Splash**: `androidx.core:core-splashscreen` 1.2.0. `Theme.GoofyFish.Starting` (MainActivity only) shows the fish
+    foreground on the same blue, then `postSplashScreenTheme` = `Theme.GoofyFish`. `installSplashScreen()` before
+    `super.onCreate`; no artificial delay.
+  - **UX touches** (owner chose all three): `LauncherPrefs.kt` (SharedPreferences `launcher`) keeps the last-played slug
+    and grid scroll (index/offset, saved with a 300 ms debounce). The last-played card gets a deep-yellow border and a
+    "▶ Last played" badge; games with `addedAt` within 14 days of today get a "New" badge (11 of 19 on 2026-11-27, since
+    upstream added them all in November; they age out on their own). Opening a game fades it in (`res/anim/game_fade_in`,
+    launcher held with `res/anim/hold`); `GameActivity.finish()` fades it out (`overridePendingTransition`, since API 34's
+    `overrideActivityTransition` isn't on the phone). A deep-yellow `ProgressBar` sits over the WebView until
+    `onPageFinished` (`GameWebViewClient.onPageLoaded`); games load in < 150 ms, so it's rarely visible.
+  - **Release build**: `versionName 1.0.0` (`versionCode 1`), `isMinifyEnabled` + `isShrinkResources`, `app/proguard-rules.pro`
+    (`@JavascriptInterface` keep rule for future bridges; none exist today, plus kotlinx-serialization model rules).
+    Signing reads `keystore.properties` only if it exists (`signingConfigs.findByName("release")`), so builds without it
+    still work (release is then unsigned). Release APK **4.6 MB** (debug 17 MB). R8 obfuscates resource names; `res/raw`
+    JS, the font and the mipmaps were all checked in the APK.
+  - **Keystore**: created by the owner at `~/.android-keystores/goofyfish.jks` (alias `goofyfish`, RSA 4096, PKCS12,
+    `CN=GoofyFish`). Certificate SHA-256 `365aef8b60c0d91fe323b2abe00ed2ff8ad7ee99ffc561c3475c22ba9726589f`.
+    `keystore.properties` (gitignored, chmod 600) was filled by `scripts/set-keystore-password.sh`, which reads the
+    password hidden, verifies it with `keytool -storepass:env` and writes it without putting it on a command line.
+    Template: `keystore.properties.example` (committed, no secrets).
+  - **Docs**: `docs/UPDATING.md` (sync, external-URL check, vendor + interceptor, version bump, build/install, test, keystore
+    backup), README rewritten with build steps and screenshots in `docs/screenshots/`.
+- Problems & fixes:
+  - The owner couldn't copy a command from the question dialog into Terminal, and TextEdit didn't save the properties file.
+    Running commands in the app's Terminal panel (`run_in_terminal`) plus the password script solved both.
+  - The debug build was uninstalled (owner agreed; high scores and Mirror's cached model were reset) because debug and
+    release are signed with different keys.
+  - A screenshot automation swipe opened the notification shade; that image was deleted, never committed, and retaken.
+    Swipe from mid-screen (y ≥ 1100) when scrolling the launcher from adb.
+  - zsh doesn't word-split `$var` in `for s in $slugs`; run per-game loops with bash.
+- Final per-game check on the **release** build (cold start via `am start -S … --es slug`, 5 s, screenshot, `GoofyWeb` W/E +
+  `AndroidRuntime` E, Back). Run twice (before and after the final icon resize); identical results:
+
+  | slug | name | loads (release) | JS W/E / crash | Back → launcher | notes |
+  |------|------|-----------------|----------------|-----------------|-------|
+  | punching | Goon Rush | ✅ | none | ✅ | owner: haptics + sound on release |
+  | rolling | Keep Rolling | ✅ | none | ✅ | |
+  | chopping | Timber | ✅ | none | ✅ | owner: haptics + sound on release |
+  | stacks | Crane Drop | ✅ | none | ✅ | |
+  | hoops | Ten Balls | ✅ | none | ✅ | |
+  | skirmish | Skirmish | ✅ | none | ✅ | |
+  | gaps | Mind the Gap | ✅ | none | ✅ | |
+  | slowmo | Slow Mo Hop | ✅ | none | ✅ | |
+  | planks | Chop Stack | ✅ | none | ✅ | |
+  | crossing | Hop Across | ✅ | none | ✅ | |
+  | typing | Type Fight | ✅ | none | ✅ | level menu shows (shim survives R8); owner: keyboard works |
+  | bopping | Keep It Up | ✅ | none | ✅ | |
+  | stomping | Floor Is Spikes | ✅ | none | ✅ | |
+  | knockdown | Knockdown | ✅ | none | ✅ | |
+  | slicing | Picnic Panic | ✅ | none | ✅ | |
+  | selves | Past Selves | ✅ | none | ✅ | |
+  | glider | Paper Glider | ✅ | none | ✅ | |
+  | stones | Stepping Stones | ✅ | none | ✅ | |
+  | mirror | Mirror | ✅ | none | ✅ | owner: camera permission re-asked on fresh install, camera mode works |
+
+  Offline behaviour is unchanged since Phase 4 (no code in that path changed). The owner checked the fade, "Last played"
+  and "New" badges: all good.
+- Release APK: `app/build/outputs/apk/release/app-release.apk` (rebuild with `./gradlew assembleRelease`; APKs are gitignored).

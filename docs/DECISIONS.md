@@ -24,4 +24,8 @@ Defaults in brackets are used only if the owner says "use defaults".
 | Vibration (Phase 4) | Native `navigator.vibrate` works in WebView 157; no JS bridge/polyfill. Owner felt it in Timber and Goon Rush | |
 | Mirror camera (Phase 5) | Kept: online model on first play (cached afterwards), not bundled. Android camera permission asked on first camera play; deny → "Play by touch". Launcher pill "🌐 Online once". Owner: mirrored correctly, smooth enough, keep it | |
 | Type Fight (Phase 5) | Kept: playable with the Samsung on-screen keyboard via the `typing_keyboard.js` document-start shim. Owner: "playable, keep it" | |
+| Launcher UX touches (Phase 6) | All three: remember last game + scroll, "New" badge (`addedAt` ≤ 14 days), fade + loading spinner | |
+| App icon / splash (Phase 6) | Upstream fish on pale blue `#BAE6FD`, line-art themed icon; same blue splash | |
+| Debug → release switch (Phase 6) | Owner agreed to uninstall debug (scores reset) and install the signed release | |
+| Release signing (Phase 6) | Owner-made keystore `~/.android-keystores/goofyfish.jks`, alias `goofyfish`, outside git; `keystore.properties` gitignored | |
 | Upstream commit pinned | Latest main at Phase 1 (recorded in UPSTREAM.md then) | [latest main at Phase 1] |

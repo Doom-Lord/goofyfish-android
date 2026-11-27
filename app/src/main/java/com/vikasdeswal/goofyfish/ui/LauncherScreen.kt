@@ -2,6 +2,7 @@ package com.vikasdeswal.goofyfish.ui
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
@@ -34,9 +36,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,17 +55,38 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vikasdeswal.goofyfish.Game
 import com.vikasdeswal.goofyfish.GameRepository
+import com.vikasdeswal.goofyfish.LauncherPrefs
+import java.time.LocalDate
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** Upstream thumbnails are 640x575. */
 private const val THUMB_ASPECT = 640f / 575f
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Games whose upstream `addedAt` is at most this many days ago get a "New" badge. */
+private const val NEW_DAYS = 14L
+
+private fun isNew(game: Game, today: LocalDate): Boolean =
+    runCatching { !LocalDate.parse(game.addedAt).isBefore(today.minusDays(NEW_DAYS)) }.getOrDefault(false)
+
+@OptIn(ExperimentalMaterial3Api::class, FlowPreview::class)
 @Composable
 fun LauncherScreen(onPlay: (Game) -> Unit, onAbout: () -> Unit) {
-    val repo = GameRepository.get(LocalContext.current)
+    val context = LocalContext.current
+    val repo = GameRepository.get(context)
     val games = remember { repo.games }
+    val prefs = remember { LauncherPrefs(context) }
+    val today = remember { LocalDate.now() }
+    var lastPlayed by remember { mutableStateOf(prefs.lastPlayed) }
+    // Reopen where the grid was left, even after the app was closed (rememberLazyGridState alone only survives rotation).
+    val gridState = rememberLazyGridState(prefs.scrollIndex, prefs.scrollOffset)
+    LaunchedEffect(gridState) {
+        snapshotFlow { gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset }
+            .debounce(300)
+            .collect { (index, offset) -> prefs.saveScroll(index, offset) }
+    }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     Scaffold(
@@ -84,6 +111,7 @@ fun LauncherScreen(onPlay: (Game) -> Unit, onAbout: () -> Unit) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
             modifier = Modifier.fillMaxSize(),
+            state = gridState,
             contentPadding = PaddingValues(
                 start = 12.dp,
                 end = 12.dp,
@@ -93,13 +121,24 @@ fun LauncherScreen(onPlay: (Game) -> Unit, onAbout: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(games, key = { it.slug }) { game -> GameCard(game, repo, onClick = { onPlay(game) }) }
+            items(games, key = { it.slug }) { game ->
+                GameCard(
+                    game,
+                    repo,
+                    isNew = isNew(game, today),
+                    isLastPlayed = game.slug == lastPlayed,
+                    onClick = {
+                        lastPlayed = game.slug
+                        onPlay(game)
+                    },
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun GameCard(game: Game, repo: GameRepository, onClick: () -> Unit) {
+private fun GameCard(game: Game, repo: GameRepository, isNew: Boolean, isLastPlayed: Boolean, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.96f else 1f, label = "press")
@@ -111,11 +150,18 @@ private fun GameCard(game: Game, repo: GameRepository, onClick: () -> Unit) {
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp, pressedElevation = 3.dp),
+        border = if (isLastPlayed) BorderStroke(2.5.dp, GoofyYellowDeep) else null,
     ) {
-        AssetImage(
-            load = { repo.thumbnail(game.slug) },
-            modifier = Modifier.fillMaxWidth().aspectRatio(THUMB_ASPECT).background(MaterialTheme.colorScheme.surfaceVariant),
-        )
+        Box {
+            AssetImage(
+                load = { repo.thumbnail(game.slug) },
+                modifier = Modifier.fillMaxWidth().aspectRatio(THUMB_ASPECT).background(MaterialTheme.colorScheme.surfaceVariant),
+            )
+            Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (isNew) Badge("New", GoofyYellowDeep, Color.White)
+                if (isLastPlayed) Badge("▶ Last played", Color.White, Ink)
+            }
+        }
         Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp)) {
             Text(
                 game.name,
@@ -140,6 +186,15 @@ private fun GameCard(game: Game, repo: GameRepository, onClick: () -> Unit) {
                 if (game.needs == "webcam" || game.needs == "camera") Pill("🌐 Online once", MaterialTheme.colorScheme.surfaceVariant)
             }
         }
+    }
+}
+
+@Composable
+private fun Badge(text: String, background: Color, content: Color) {
+    Box(
+        Modifier.clip(RoundedCornerShape(50)).background(background).padding(horizontal = 8.dp, vertical = 2.dp),
+    ) {
+        Text(text, style = MaterialTheme.typography.labelMedium, color = content)
     }
 }
 

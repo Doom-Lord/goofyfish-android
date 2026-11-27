@@ -6,13 +6,18 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.ProgressBar
 import android.widget.Toast
 import android.webkit.ConsoleMessage
 import android.webkit.PermissionRequest
@@ -42,6 +47,9 @@ import androidx.webkit.WebViewAssetLoader
 class GameActivity : ComponentActivity() {
 
     private lateinit var webView: WebView
+
+    /** Spinner over the (white) WebView until the game page has finished loading. */
+    private var loading: View? = null
 
     /** A camera request from the page (Mirror) waiting for the Android permission dialog. */
     private var pendingCameraRequest: PermissionRequest? = null
@@ -84,7 +92,18 @@ class GameActivity : ComponentActivity() {
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         webView = createWebView(this)
         GameShims.install(this, webView, slug)
-        setContentView(webView)
+        val spinner = ProgressBar(this).apply {
+            isIndeterminate = true
+            indeterminateTintList = ColorStateList.valueOf(LOADING_TINT)
+        }
+        loading = spinner
+        setContentView(
+            FrameLayout(this).apply {
+                setBackgroundColor(Color.WHITE)
+                addView(webView)
+                addView(spinner, FrameLayout.LayoutParams(SPINNER_PX, SPINNER_PX, Gravity.CENTER))
+            },
+        )
         hideSystemBars()
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -124,12 +143,26 @@ class GameActivity : ComponentActivity() {
             webViewClient = GameWebViewClient(
                 handlers = listOf(AssetLoaderHandler(assetLoader), OfflineInterceptor(context)),
                 onLeaveGame = { finish() },
+                onPageLoaded = ::hideLoading,
             )
             webChromeClient = GameChromeClient(
                 onPermissionRequest = ::onWebPermissionRequest,
                 onPermissionRequestCanceled = { if (pendingCameraRequest === it) pendingCameraRequest = null },
             )
         }
+    }
+
+    private fun hideLoading() {
+        val view = loading ?: return
+        loading = null
+        view.animate().alpha(0f).setDuration(150).withEndAction { view.visibility = View.GONE }.start()
+    }
+
+    /** Fades the game out over the launcher (the open fade is passed by MainActivity's `openGame`). */
+    override fun finish() {
+        super.finish()
+        @Suppress("DEPRECATION") // overrideActivityTransition needs API 34; the S20 FE is API 33.
+        overridePendingTransition(R.anim.hold, R.anim.game_fade_out)
     }
 
     /**
@@ -216,6 +249,8 @@ class GameActivity : ComponentActivity() {
         const val EXTRA_SLUG = "slug"
         private const val TAG = "GameActivity"
         private val SLUG_PATTERN = Regex("[a-z0-9-]+")
+        private const val LOADING_TINT = 0xFFF59E0B.toInt() // GoofyYellowDeep
+        private val SPINNER_PX get() = (48 * android.content.res.Resources.getSystem().displayMetrics.density).toInt()
         const val ASSET_ORIGIN = "https://${WebViewAssetLoader.DEFAULT_DOMAIN}"
 
         fun gameUrl(slug: String) = "$ASSET_ORIGIN/assets/games/$slug.html"
@@ -245,7 +280,10 @@ class AssetLoaderHandler(private val loader: WebViewAssetLoader) : RequestHandle
 class GameWebViewClient(
     private val handlers: List<RequestHandler>,
     private val onLeaveGame: () -> Unit,
+    private val onPageLoaded: () -> Unit = {},
 ) : WebViewClient() {
+
+    override fun onPageFinished(view: WebView, url: String) = onPageLoaded()
 
     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
         for (handler in handlers) {

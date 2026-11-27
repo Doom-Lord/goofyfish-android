@@ -13,6 +13,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.core.app.ActivityOptionsCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.vikasdeswal.goofyfish.ui.AboutScreen
 import com.vikasdeswal.goofyfish.ui.GoofyTheme
 import com.vikasdeswal.goofyfish.ui.LauncherScreen
@@ -25,6 +27,8 @@ import com.vikasdeswal.goofyfish.ui.LauncherScreen
  */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Shows the fish on the icon background while the app starts (Theme.GoofyFish.Starting); no extra delay.
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) forwardSlug(intent)
         // The launcher is always light, so force dark status/nav bar icons even in system dark mode.
@@ -57,6 +61,9 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** Opens a game with a short fade (the close fade is in [GameActivity.finish]) and remembers it as last played. */
 private fun openGame(context: Context, slug: String) {
-    context.startActivity(Intent(context, GameActivity::class.java).putExtra(GameActivity.EXTRA_SLUG, slug))
+    LauncherPrefs(context).lastPlayed = slug
+    val fade = ActivityOptionsCompat.makeCustomAnimation(context, R.anim.game_fade_in, R.anim.hold)
+    context.startActivity(Intent(context, GameActivity::class.java).putExtra(GameActivity.EXTRA_SLUG, slug), fade.toBundle())
 }
