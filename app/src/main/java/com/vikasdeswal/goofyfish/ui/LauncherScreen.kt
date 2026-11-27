@@ -136,6 +136,8 @@ private fun GameCard(game: Game, repo: GameRepository, onClick: () -> Unit) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Pill(controlLabel(game.controls), GoofyYellow)
                 needsLabel(game.needs)?.let { Pill(it, MaterialTheme.colorScheme.surfaceVariant) }
+                // Mirror's camera mode downloads its pose model on first use (then it's cached); touch mode is offline.
+                if (game.needs == "webcam" || game.needs == "camera") Pill("🌐 Online once", MaterialTheme.colorScheme.surfaceVariant)
             }
         }
     }
@@ -174,7 +176,8 @@ private fun controlLabel(controls: String): String = when (controls) {
 
 private fun needsLabel(needs: String?): String? = when (needs) {
     null -> null
-    "webcam", "camera" -> "📷 Camera"
-    "keyboard" -> "⌨️ Keyboard"
+        "webcam", "camera" -> "📷 Camera"
+    // Type Fight works with the on-screen keyboard (res/raw/typing_keyboard.js), so no hardware-keyboard warning.
+    "keyboard" -> null
     else -> needs.replaceFirstChar { it.uppercase() }
 }

@@ -84,3 +84,13 @@ tasks-vision + the full/heavy pose models in mirror). Check that list after ever
 Mac has Node 26) to strip the types, then imports the module from a `data:` URL. `allGames` is
 module-private upstream, so the script appends `export const __allGames = allGames;` before importing.
 If upstream renames `allGames`, this is the line to fix.
+
+## Phase 5 notes (special games)
+- **Mirror** asks for `getUserMedia({ video: { facingMode: 'user', … }, audio: false })` (no microphone). It stores
+  the model in Cache Storage (`mirror-models`) and loads MediaPipe inside a blob Web Worker (`fetch` of
+  `vision_bundle.cjs` + `importScripts`), falling back to the main thread (`vision_bundle.mjs`) if the worker fails.
+  WebView routes the worker's requests through `shouldInterceptRequest`, so they could be bundled later.
+  `?model=heavy` selects the 30 MB model; the app never passes it.
+- **Type Fight** hides its menu when `matchMedia('(hover: none) and (pointer: coarse)')` matches (`const PHONE`, body
+  class `phone`) and reads input only from `keydown` on `window` (`e.key.length === 1`, case-sensitive: later levels
+  use capitalised names). The app's `res/raw/typing_keyboard.js` shim depends on both facts.

@@ -42,5 +42,10 @@ DevTools protocol at `http://localhost:9222/json` (e.g. a small Node script usin
 `node scripts/cdp-eval.mjs 'typeof planck'`. Check vibrations the app actually fired with
 `adb shell dumpsys vibrator_manager | grep goofyfish`.
 
+Camera permission and airplane mode from adb (Phase 5):
+`adb shell pm revoke com.vikasdeswal.goofyfish android.permission.CAMERA` (+ `pm clear-permission-flags … user-set user-fixed`
+so Android shows the dialog again), and `adb shell cmd connectivity airplane-mode enable|disable`.
+The phone's keyboard is Samsung Keyboard (`com.samsung.android.honeyboard`); Gboard is not installed.
+
 Remote-debug a game's JS: in desktop Chrome open `chrome://inspect/#devices` (debug builds call
 `WebView.setWebContentsDebuggingEnabled(true)`).

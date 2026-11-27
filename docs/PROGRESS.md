@@ -2,7 +2,7 @@
 
 Update this file at the end of every phase (see the end-of-phase protocol in CLAUDE.md).
 
-**Current phase:** 5 (next)
+**Current phase:** 6 (next)
 
 | Phase | Status | Date |
 |-------|--------|------|
@@ -11,7 +11,7 @@ Update this file at the end of every phase (see the end-of-phase protocol in CLA
 | 2 Play one game | ✅ done | 2026-11-27 |
 | 3 Launcher | ✅ done | 2026-11-27 |
 | 4 Offline & device features | ✅ done | 2026-11-27 |
-| 5 Special games | ⬜ not started | |
+| 5 Special games | ✅ done | 2026-11-27 |
 | 6 Polish & release | ⬜ not started | |
 
 ## Phase log
@@ -234,3 +234,49 @@ Update this file at the end of every phase (see the end-of-phase protocol in CLA
   - Type Fight shows "needs a keyboard": probably a `matchMedia('(pointer: fine)')`/`hover` check or keydown detection.
     Fix it from the app side (document-start script), not by editing the HTML.
   - Use `scripts/cdp-eval.mjs` to inspect a running game. Remind the owner to turn airplane mode off when Mirror needs the network.
+
+### Phase 5: Special games (2026-11-27)
+- Built: Mirror's camera mode and Type Fight both work on the S20 FE; no upstream HTML was edited.
+  - **Mirror**: `CAMERA` permission (+ optional `camera`/`camera.front` features) in the manifest. `GameChromeClient`
+    passes `onPermissionRequest` to `GameActivity.onWebPermissionRequest`, which grants only `RESOURCE_VIDEO_CAPTURE`
+    from `https://appassets.androidplatform.net`, after the Android runtime permission (Activity Result API); anything
+    else is denied (the game asks for video only, `audio: false`). If the player refuses and Android won't ask again,
+    a Toast says where to turn the camera on (`R.string.camera_denied_hint`).
+  - **Type Fight**: `res/raw/typing_keyboard.js`, injected at document start by `GameShims.kt`
+    (`WebViewCompat.addDocumentStartJavaScript`, only for slug `typing`, and the script checks the path too). It
+    (1) answers the game's `matchMedia('(hover: none) and (pointer: coarse)')` "phone" check with `matches: false` so the
+    level menu shows instead of "needs a keyboard", and (2) adds a hidden `<input>` whose `input` events are re-sent as
+    synthetic `keydown`s on `window` (the only thing the game listens to). The input is focused inside the Fight/Again
+    tap (so Android opens the keyboard) or any tap during a run, and blurred when the run ends.
+  - Launcher: Mirror shows an extra "🌐 Online once" pill; Type Fight's "⌨️ Keyboard" pill is gone (its "⌨️ Type" stays).
+- Key files: `GameActivity.kt` (permission flow, `GameChromeClient`), `GameShims.kt`, `res/raw/typing_keyboard.js`,
+  `AndroidManifest.xml`, `res/values/strings.xml`, `ui/LauncherScreen.kt`.
+- Findings:
+  - **Worker requests do go through `shouldInterceptRequest`**: Mirror's blob worker fetches of `vision_bundle.cjs`,
+    `wasm/vision_wasm_internal.js` and `.wasm` all show up as `W/GoofyWeb External request passed through…`, as does
+    the model fetch from the page. Bundling them later via `OfflineInterceptor` would therefore work.
+  - Mirror on the S20 FE: MediaPipe runs in the worker on the **GPU** delegate, ~57 ms per pose (~17 Hz), front camera
+    720x1280. The model (`pose_landmarker_full`, 9 MB) is stored by the game in Cache Storage (`mirror-models`).
+  - **After one online play, camera mode also worked in airplane mode** (model from Cache Storage, MediaPipe files from
+    the WebView HTTP cache). Not guaranteed: clearing app data/cache or HTTP-cache eviction means online again.
+    Offline without the cache the game shows its own "Tracker did not load" card with "Play by touch".
+  - Type Fight with the Samsung Keyboard (Gboard isn't installed): soft-key keydowns arrive as `Unidentified`
+    (ignored by the game, so no doubles); text arrives via `input` while composing one long "word". The shim emits only
+    appended characters and clears the box past 24 chars (48 while composing); clearing mid-composition is fine.
+    Automated test: 140 letters tapped on the keyboard = 140 received by the game, in order. If a keyboard sends real
+    printable keydowns, the shim drops its own copy (`realKeys` de-dup).
+  - The WebView isn't resized when the keyboard opens (`innerHeight` stays 800, `visualViewport.height` ≈ 458), but the
+    fight is drawn in the top third, so nothing important is covered. No `adjustResize` change was needed.
+- Owner playtest: Mirror deny → "Camera blocked" card → Play by touch worked offline; Mirror camera mirrored correctly
+  and smooth enough ("keep it"); Type Fight playable incl. swipe keyboard away + tap to reopen and Shift for capitals ("keep it").
+- APK size: debug APK **17.0 MB** (17,012,520 bytes); nothing was bundled for Mirror.
+- Per-game status changes since Phase 4: typing ✅ (on-screen keyboard), mirror ✅ camera (online first time, then cached) + ✅ touch offline.
+  All other games unchanged.
+- Notes for next phase:
+  - To re-test the camera dialog: `adb shell pm revoke com.vikasdeswal.goofyfish android.permission.CAMERA` then
+    `adb shell pm clear-permission-flags com.vikasdeswal.goofyfish android.permission.CAMERA user-set user-fixed`.
+  - Airplane mode can be toggled from adb: `adb shell cmd connectivity airplane-mode enable|disable`.
+  - Release build (Phase 6): keep `res/raw/typing_keyboard.js` (raw resources aren't shrunk away unless unused; it's
+    referenced from `GameShims`). R8 needs nothing special for the WebChromeClient subclass.
+  - If upstream changes Type Fight's phone check or input handling, the shim's matchMedia rule or `keydown` dispatch
+    may need updating; it logs nothing on its own, so re-test after `sync-games.sh --latest`.

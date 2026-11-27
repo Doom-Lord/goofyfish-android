@@ -22,4 +22,6 @@ Defaults in brackets are used only if the owner says "use defaults".
 | Refresh rate in games (Phase 4) | Ask for the fastest mode at the current resolution (120 Hz). Owner: "smooth, keep 120 Hz" | |
 | Display cutout (Phase 4) | Keep `SHORT_EDGES`; games pad their HUD with `env(safe-area-inset-top)` (30 CSS px on the S20 FE) | |
 | Vibration (Phase 4) | Native `navigator.vibrate` works in WebView 157; no JS bridge/polyfill. Owner felt it in Timber and Goon Rush | |
+| Mirror camera (Phase 5) | Kept: online model on first play (cached afterwards), not bundled. Android camera permission asked on first camera play; deny → "Play by touch". Launcher pill "🌐 Online once". Owner: mirrored correctly, smooth enough, keep it | |
+| Type Fight (Phase 5) | Kept: playable with the Samsung on-screen keyboard via the `typing_keyboard.js` document-start shim. Owner: "playable, keep it" | |
 | Upstream commit pinned | Latest main at Phase 1 (recorded in UPSTREAM.md then) | [latest main at Phase 1] |

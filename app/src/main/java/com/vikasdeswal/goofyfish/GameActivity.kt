@@ -1,9 +1,11 @@
 package com.vikasdeswal.goofyfish
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.media.AudioManager
 import android.os.Build
@@ -11,7 +13,9 @@ import android.os.Bundle
 import android.util.Log
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.Toast
 import android.webkit.ConsoleMessage
+import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -20,6 +24,8 @@ import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -36,6 +42,24 @@ import androidx.webkit.WebViewAssetLoader
 class GameActivity : ComponentActivity() {
 
     private lateinit var webView: WebView
+
+    /** A camera request from the page (Mirror) waiting for the Android permission dialog. */
+    private var pendingCameraRequest: PermissionRequest? = null
+
+    private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val request = pendingCameraRequest ?: return@registerForActivityResult
+        pendingCameraRequest = null
+        if (granted) {
+            request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+        } else {
+            request.deny()
+            // The game then offers "Play by touch". If the user ticked "don't ask again", Android won't show the
+            // dialog any more, so say where to turn it back on.
+            if (!shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) {
+                Toast.makeText(this, R.string.camera_denied_hint, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -59,6 +83,7 @@ class GameActivity : ComponentActivity() {
 
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         webView = createWebView(this)
+        GameShims.install(this, webView, slug)
         setContentView(webView)
         hideSystemBars()
 
@@ -100,8 +125,33 @@ class GameActivity : ComponentActivity() {
                 handlers = listOf(AssetLoaderHandler(assetLoader), OfflineInterceptor(context)),
                 onLeaveGame = { finish() },
             )
-            webChromeClient = ConsoleLoggingChromeClient()
+            webChromeClient = GameChromeClient(
+                onPermissionRequest = ::onWebPermissionRequest,
+                onPermissionRequestCanceled = { if (pendingCameraRequest === it) pendingCameraRequest = null },
+            )
         }
+    }
+
+    /**
+     * The page asked for a device resource. Only the camera (video capture, used by Mirror) from the app's own
+     * asset origin is allowed, and only after the Android CAMERA permission is granted. Everything else is denied.
+     */
+    private fun onWebPermissionRequest(request: PermissionRequest) {
+        val origin = request.origin
+        val resources = request.resources.toSet()
+        Log.i(TAG, "Web permission request from $origin: $resources")
+        val fromApp = origin.scheme == "https" && origin.host == WebViewAssetLoader.DEFAULT_DOMAIN
+        if (!fromApp || resources != setOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) {
+            request.deny()
+            return
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+            return
+        }
+        pendingCameraRequest?.deny()
+        pendingCameraRequest = request
+        cameraPermission.launch(Manifest.permission.CAMERA)
     }
 
     /**
@@ -153,6 +203,8 @@ class GameActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        pendingCameraRequest?.deny()
+        pendingCameraRequest = null
         if (::webView.isInitialized) {
             (webView.parent as? ViewGroup)?.removeView(webView)
             webView.destroy()
@@ -221,7 +273,7 @@ class GameWebViewClient(
 }
 
 /** Forwards the game's JS console to logcat under the tag `GoofyWeb`. */
-class ConsoleLoggingChromeClient : WebChromeClient() {
+open class ConsoleLoggingChromeClient : WebChromeClient() {
     override fun onConsoleMessage(message: ConsoleMessage): Boolean {
         val text = "${message.message()} (${message.sourceId().substringAfterLast('/')}:${message.lineNumber()})"
         when (message.messageLevel()) {
@@ -237,4 +289,13 @@ class ConsoleLoggingChromeClient : WebChromeClient() {
     private companion object {
         const val WEB_TAG = "GoofyWeb"
     }
+}
+
+/** Console logging plus camera/microphone permission requests, which go to the activity. */
+class GameChromeClient(
+    private val onPermissionRequest: (PermissionRequest) -> Unit,
+    private val onPermissionRequestCanceled: (PermissionRequest) -> Unit,
+) : ConsoleLoggingChromeClient() {
+    override fun onPermissionRequest(request: PermissionRequest) = onPermissionRequest.invoke(request)
+    override fun onPermissionRequestCanceled(request: PermissionRequest) = onPermissionRequestCanceled.invoke(request)
 }
